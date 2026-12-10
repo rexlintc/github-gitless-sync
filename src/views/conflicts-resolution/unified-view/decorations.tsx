@@ -115,7 +115,8 @@ export const createResolutionDecorations = (
         if (range.source === "both") {
           return;
         }
-        const previousRange = ranges.at(index - 1);
+        // at(-1) would wrap around to the last range
+        const previousRange = ranges[index - 1];
         const nextRange = ranges.at(index + 1);
 
         if (range.source === "remote") {

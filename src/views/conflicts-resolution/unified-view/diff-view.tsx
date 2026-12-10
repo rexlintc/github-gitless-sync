@@ -3,7 +3,10 @@ import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 
 import diff, { DiffChunk } from "../diff";
-import { createRangesStateField } from "./ranges-state-field";
+import {
+  createRangesStateField,
+  UpdateRangesEffect,
+} from "./ranges-state-field";
 import {
   createLineDecorations,
   createResolutionDecorations,
@@ -138,7 +141,11 @@ const DiffView: React.FC<DiffViewProps> = ({
         () => editorViewRef.current!,
       ),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
+        // Accept and Accept both only change range sources, not the text
+        const rangesUpdated = update.transactions.some((tr) =>
+          tr.effects.some((e) => e.is(UpdateRangesEffect)),
+        );
+        if (update.docChanged || rangesUpdated) {
           const conflictRanges = update.state.field(conflictRangesField);
           const allConflictsSolved = conflictRanges.some(
             (range) => range.source === "remote" || range.source === "local",
