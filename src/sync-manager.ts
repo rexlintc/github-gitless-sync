@@ -592,7 +592,7 @@ export default class SyncManager {
             // we still have not updated the local file.
             // Binary files can't be read as text on iOS, so like in the first sync
             // we set bogus content and let commitSync upload the binary blob.
-            let content = resolution?.content || "binaryfile";
+            let content = resolution?.content ?? "binaryfile";
             if (!resolution && hasTextExtension(normalizedPath)) {
               content = await this.vault.adapter.read(normalizedPath);
             }
@@ -785,6 +785,8 @@ export default class SyncManager {
           return;
         }
         if (remoteFile.sha === localSHA) {
+          // Heal a stale SHA, otherwise the next edit looks like a conflict.
+          localFile.sha = localSHA;
           // If the remote file sha is identical to the actual sha of the local file
           // there are no actions to take.
           // We calculate the SHA at the moment instead of using the one stored in the
@@ -926,7 +928,10 @@ export default class SyncManager {
       });
     }
     const contentBuffer = await this.vault.adapter.readBinary(filePath);
-    const contentBytes = new Uint8Array(contentBuffer);
+    return await this.hashBlob(new Uint8Array(contentBuffer));
+  }
+
+  private async hashBlob(contentBytes: Uint8Array): Promise<string> {
     const header = new TextEncoder().encode(`blob ${contentBytes.length}\0`);
     // Spreading the bytes into an array literal costs several times the file
     // size in memory and crashes mobile devices on large attachments.
@@ -1019,7 +1024,16 @@ export default class SyncManager {
           // to determine the file type, though I feel it's ok to compromise and rely
           // on them if it makes the plugin handle upload better on certain devices.
           if (hasTextExtension(filePath)) {
-            const sha = await this.calculateSHA(filePath);
+            // A resolved conflict is not written to disk until the push
+            // succeeds, so hash what we upload, not what's on disk.
+            const resolution = conflictResolutions.find(
+              (r) => r.filePath === filePath,
+            );
+            const sha = resolution
+              ? await this.hashBlob(
+                  new TextEncoder().encode(resolution.content),
+                )
+              : await this.calculateSHA(filePath);
             this.metadataStore.data.files[filePath].sha = sha;
             return;
           }

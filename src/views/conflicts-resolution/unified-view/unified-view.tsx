@@ -109,6 +109,7 @@ const UnifiedView = ({
         ) : (
           files.map(renderConflict)
         )}
+        <div className="conflicts-bottom-spacer" />
       </div>
     </React.StrictMode>
   );

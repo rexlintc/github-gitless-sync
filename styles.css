@@ -7,3 +7,9 @@
     height: 100%;
     width: 100%;
 }
+
+/* Lets the last Resolve button scroll clear of the mobile toolbar */
+.is-mobile .conflicts-bottom-spacer {
+    flex-shrink: 0;
+    height: calc(120px + env(safe-area-inset-bottom, 0px));
+}

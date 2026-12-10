@@ -10,6 +10,8 @@ export const CONFLICTS_RESOLUTION_VIEW_TYPE = "conflicts-resolution-view";
 export class ConflictsResolutionView extends ItemView {
   icon: IconName = "merge";
   private root: Root | null = null;
+  private renderedConflicts: ConflictFile[] | null = null;
+  private renderKey = 0;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -55,6 +57,13 @@ export class ConflictsResolutionView extends ItemView {
       this.root = createRoot(container);
     }
 
+    // The views copy the files into their own state, so a new set of conflicts
+    // needs a fresh component or the previous (resolved) screen stays up.
+    if (conflicts !== this.renderedConflicts) {
+      this.renderedConflicts = conflicts;
+      this.renderKey++;
+    }
+
     let diffMode = "default";
     if (this.plugin.settings.conflictViewMode === "default") {
       if (Platform.isMobile) {
@@ -71,6 +80,7 @@ export class ConflictsResolutionView extends ItemView {
     if (diffMode === "split") {
       this.root.render(
         <SplitView
+          key={this.renderKey}
           initialFiles={conflicts}
           onResolveAllConflicts={this.resolveAllConflicts.bind(this)}
         />,
@@ -78,6 +88,7 @@ export class ConflictsResolutionView extends ItemView {
     } else {
       this.root.render(
         <UnifiedView
+          key={this.renderKey}
           initialFiles={conflicts}
           onResolveAllConflicts={this.resolveAllConflicts.bind(this)}
         />,
