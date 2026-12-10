@@ -4,6 +4,7 @@ import {
   WorkspaceLeaf,
   normalizePath,
   Notice,
+  ViewState,
 } from "obsidian";
 import { GitHubSyncSettings, DEFAULT_SETTINGS } from "./settings/settings";
 import GitHubSyncSettingsTab from "./settings/tab";
@@ -40,6 +41,10 @@ export default class GitHubSyncPlugin extends Plugin {
   // By keeping them here we can recreate it easily.
   private conflicts: ConflictFile[] = [];
 
+  // What the user was looking at before the conflicts view took its place
+  private previousViewState: ViewState | null = null;
+  private returnAfterSync = false;
+
   async onUserEnable() {
     if (
       this.settings.githubToken === "" ||
@@ -69,6 +74,7 @@ export default class GitHubSyncPlugin extends Plugin {
       leaf = leaves[0];
     } else {
       leaf = workspace.getLeaf(false)!;
+      this.previousViewState = leaf.getViewState();
       await leaf.setViewState({
         type: CONFLICTS_RESOLUTION_VIEW_TYPE,
         active: true,
@@ -96,6 +102,7 @@ export default class GitHubSyncPlugin extends Plugin {
       this.onConflicts.bind(this),
       this.logger,
     );
+    this.syncManager.onSyncEnd = this.returnFromConflicts.bind(this);
     await this.syncManager.loadMetadata();
 
     if (this.settings.syncStrategy == "interval") {
@@ -265,11 +272,28 @@ export default class GitHubSyncPlugin extends Plugin {
 
   async onConflicts(conflicts: ConflictFile[]): Promise<ConflictResolution[]> {
     this.conflicts = conflicts;
+    this.returnAfterSync = true;
     return await new Promise(async (resolve) => {
       this.conflictsResolver = resolve;
       await this.activateView();
       this.getConflictsView()?.setConflictFiles(conflicts);
     });
+  }
+
+  // Reopens the previous page once the resolved files are written, so it shows
+  // the new content.
+  async returnFromConflicts() {
+    if (!this.returnAfterSync) {
+      return;
+    }
+    this.returnAfterSync = false;
+    const leaf = this.app.workspace.getLeavesOfType(
+      CONFLICTS_RESOLUTION_VIEW_TYPE,
+    )[0];
+    if (leaf && this.previousViewState) {
+      await leaf.setViewState({ ...this.previousViewState, active: true });
+    }
+    this.previousViewState = null;
   }
 
   async loadSettings() {

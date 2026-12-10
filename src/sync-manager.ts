@@ -104,6 +104,9 @@ export default class SyncManager {
    * Handles first sync with remote and local.
    * This fails if neither remote nor local folders are empty.
    */
+  // Called after every regular sync, whether it succeeded or not
+  onSyncEnd: (() => Promise<void>) | null = null;
+
   async firstSync() {
     if (this.syncing) {
       this.logger.info("First sync already in progress");
@@ -427,6 +430,7 @@ export default class SyncManager {
     }
     this.syncing = false;
     notice.hide();
+    await this.onSyncEnd?.();
   }
 
   private async syncImpl() {
